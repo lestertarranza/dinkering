@@ -6,7 +6,11 @@ import { requireAdmin } from "@/lib/auth";
 import { actionOk, actionErr, type ActionState } from "@/lib/action-state";
 import { formatMoney, addCalendarDaysYmd, phTodayYmd } from "@/lib/format";
 import { logAdminAction, logRsvpChange } from "@/lib/activity-log";
-import { uploadBookingConfirmations } from "@/lib/booking-confirmation";
+import {
+  deleteBookingConfirmationFile,
+  uploadBookingConfirmations,
+} from "@/lib/booking-confirmation";
+import { removeListedConfirmation } from "@/lib/booking-confirmation-list";
 import {
   nextCode,
   resolveWalletOwner,
@@ -232,24 +236,45 @@ export async function setBookingStatus(
   return actionOk(`Booking marked as ${status}.`);
 }
 
-/** Remove a single confirmation screenshot URL from a booking. */
+/** Remove one confirmation screenshot. The others on the booking stay. */
 export async function removeBookingConfirmation(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const id = String(formData.get("booking_id"));
-  const url = String(formData.get("url"));
-  if (!id || !url) return actionErr("Missing booking or URL.");
-  const { supabase } = await requireAdmin();
-  const { data: existing } = await supabase
+  const id = String(formData.get("booking_id") || "");
+  const url = String(formData.get("url") || "");
+  const index = Number(formData.get("index"));
+  if (!id || !url) return actionErr("Missing booking or screenshot.");
+  const { supabase, user } = await requireAdmin();
+  const { data: existing, error: readError } = await supabase
     .from("bookings")
-    .select("confirmation_urls")
+    .select("confirmation_urls, confirmation_url")
     .eq("id", id)
     .single();
-  const current = (existing?.confirmation_urls as string[] | null) ?? [];
-  const next = current.filter((u) => u !== url);
-  await supabase.from("bookings").update({ confirmation_urls: next }).eq("id", id);
+  if (readError || !existing) return actionErr("Could not find that booking.");
+  const removed = removeListedConfirmation(
+    existing.confirmation_urls as string[] | null,
+    existing.confirmation_url as string | null,
+    index,
+    url,
+  );
+  if (!removed.ok) return actionErr(removed.error);
+  const { error } = await supabase
+    .from("bookings")
+    .update({
+      confirmation_urls: removed.nextUrls,
+      confirmation_url: null,
+    })
+    .eq("id", id);
+  if (error) return actionErr("Could not remove the screenshot.");
+  await deleteBookingConfirmationFile(removed.removedUrl);
+  await logAdminAction(supabase, user, {
+    entityType: "booking",
+    entityId: id,
+    action: "Removed a confirmation screenshot",
+  });
   revalidatePath(`/admin/bookings/${id}`);
+  revalidatePath("/admin/bookings");
   return actionOk("Screenshot removed.");
 }
 

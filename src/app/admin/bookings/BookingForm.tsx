@@ -6,15 +6,13 @@ import { SubmitButton } from "@/components/SubmitButton";
 import { ActionForm } from "@/components/ActionForm";
 import type { FormAction } from "@/lib/action-state";
 import type { Booking } from "@/lib/types";
+import { listedBookingConfirmations } from "@/lib/booking-confirmation-list";
 
 function BookingFields({ booking }: { booking?: Partial<Booking> }) {
-  // Support both the new array and legacy single field.
-  const existingUrls =
-    booking?.confirmation_urls && booking.confirmation_urls.length > 0
-      ? booking.confirmation_urls
-      : booking?.confirmation_url
-        ? [booking.confirmation_url]
-        : [];
+  const existingUrls = listedBookingConfirmations(
+    booking?.confirmation_urls,
+    booking?.confirmation_url,
+  );
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
@@ -123,8 +121,10 @@ function BookingFields({ booking }: { booking?: Partial<Booking> }) {
         />
         <p className="mt-1 text-xs text-slate-400">
           Upload one or more venue booking receipts (optional). New uploads are
-          added to any existing ones. Manage/remove existing screenshots from the
-          booking detail page.
+          added to any existing ones.
+          {existingUrls.length > 0
+            ? " To remove one, use the Remove button on that screenshot at the top of this page."
+            : ""}
         </p>
       </div>
     </>

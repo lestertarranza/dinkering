@@ -25,6 +25,7 @@ import {
 import { PublicChrome } from "@/components/PlayerSessionBar";
 import { PendingLink } from "@/components/PendingLink";
 import type { Booking } from "@/lib/types";
+import { listedBookingConfirmations } from "@/lib/booking-confirmation-list";
 
 export const dynamic = "force-dynamic";
 
@@ -156,12 +157,10 @@ export default async function PublicSchedule({
             const noResponse = st
               ? st.invited - st.going - st.notGoing - st.waitlisted
               : 0;
-            const urls =
-              b.confirmation_urls && b.confirmation_urls.length > 0
-                ? b.confirmation_urls
-                : b.confirmation_url
-                  ? [b.confirmation_url]
-                  : [];
+            const urls = listedBookingConfirmations(
+              b.confirmation_urls,
+              b.confirmation_url,
+            );
             return (
               // Wrap in a div so the confirmation link can sit OUTSIDE the
               // tappable <Link> — nested <a> inside <a> hijacks the click.

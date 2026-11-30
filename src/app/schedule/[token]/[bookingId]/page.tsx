@@ -16,6 +16,7 @@ import { loadLinkedIdentities, loadInviteIndex } from "@/lib/accounts";
 import { playerFace } from "@/lib/player-identity";
 import { inviteLineFromIndex } from "@/lib/player-invite";
 import { getAuthContext } from "@/lib/auth";
+import { listedBookingConfirmations } from "@/lib/booking-confirmation-list";
 import { getAdminViewAs } from "@/lib/view-as";
 import { isRsvpLocked, getRsvpLockAt } from "@/lib/rsvp-lock";
 import { RsvpForm } from "@/app/p/[token]/RsvpForm";
@@ -160,12 +161,10 @@ export default async function PublicBookingRoster({
     overallTime || null,
   ].filter(Boolean).join(" · ");
   const appUrl = await getAppBaseUrl();
-  const confirmationUrls =
-    b.confirmation_urls && b.confirmation_urls.length > 0
-      ? b.confirmation_urls
-      : b.confirmation_url
-        ? [b.confirmation_url]
-        : [];
+  const confirmationUrls = listedBookingConfirmations(
+    b.confirmation_urls,
+    b.confirmation_url,
+  );
 
   const viewAs = await getAdminViewAs();
   const viewerId = viewAs?.playerId ?? auth.profile?.player_id ?? null;

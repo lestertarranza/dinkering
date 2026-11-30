@@ -81,6 +81,7 @@ import {
   BookingPhoneTabs,
   BookingSection,
 } from "@/components/BookingPhoneTabs";
+import { listedBookingConfirmations } from "@/lib/booking-confirmation-list";
 
 export const dynamic = "force-dynamic";
 
@@ -249,12 +250,10 @@ export default async function BookingDetail({
   const availablePlayers = ((players ?? []) as Player[]).filter(
     (p) => !rosterIds.has(p.id) && p.active_status !== "archived",
   );
-  const confirmationUrls =
-    b.confirmation_urls && b.confirmation_urls.length > 0
-      ? b.confirmation_urls
-      : b.confirmation_url
-        ? [b.confirmation_url]
-        : [];
+  const confirmationUrls = listedBookingConfirmations(
+    b.confirmation_urls,
+    b.confirmation_url,
+  );
   const courtList = (courts ?? []) as BookingCourt[];
   const rsvpLocked = isRsvpLocked(b.play_date, courtList, b.start_time);
   const totalMaxPlayers = courtList.every((c) => c.max_players === 0)
@@ -476,32 +475,55 @@ export default async function BookingDetail({
           Booking confirmation{confirmationUrls.length > 1 ? "s" : ""}
         </p>
         <p className="mt-0.5 text-xs text-emerald-700">
-          Upload the venue receipt here. You can add more than one.
+          Upload the venue receipt here. You can add more than one, and remove
+          each screenshot on its own.
         </p>
         {confirmationUrls.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-3">
+          <ul className="mt-3 space-y-2">
             {confirmationUrls.map((url, i) => (
-              <div key={i} className="flex flex-col items-center gap-1">
-                <a href={url} target="_blank" rel="noopener noreferrer">
+              <li
+                key={`${url}-${i}`}
+                className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg bg-white p-2 ring-1 ring-emerald-200"
+              >
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={url}
-                    alt={`Booking confirmation ${i + 1}`}
-                    className="h-20 w-20 rounded-lg object-cover ring-2 ring-emerald-200 hover:ring-emerald-400"
+                    alt={`Booking confirmation screenshot ${i + 1}`}
+                    className="h-16 w-16 rounded-md object-cover ring-1 ring-emerald-200"
                   />
                 </a>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-800">
+                    Screenshot {i + 1}
+                  </p>
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-medium text-emerald-700 hover:underline"
+                  >
+                    View full image
+                  </a>
+                </div>
                 <ConfirmButton
                   action={removeBookingConfirmation}
-                  message="Remove this confirmation screenshot?"
-                  variant="ghost"
-                  hidden={{ booking_id: b.id, url }}
+                  message={`Remove screenshot ${i + 1}? The other screenshots on this booking stay.`}
+                  variant="danger"
+                  hidden={{ booking_id: b.id, url, index: String(i) }}
                   pendingLabel="Removing…"
+                  className="shrink-0"
                 >
                   Remove
                 </ConfirmButton>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : null}
         <ActionForm
           action={addBookingConfirmations}

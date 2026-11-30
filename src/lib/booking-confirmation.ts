@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { bookingConfirmationStoragePath } from "@/lib/booking-confirmation-list";
 
 /**
  * Upload a court booking confirmation screenshot to Supabase Storage.
@@ -50,4 +51,19 @@ export async function uploadBookingConfirmations(
     valid.map((f) => uploadBookingConfirmation(f, bookingCode)),
   );
   return urls.filter((u): u is string => Boolean(u));
+}
+
+/** Delete one confirmation file from storage. Missing or foreign URLs are ignored. */
+export async function deleteBookingConfirmationFile(url: string): Promise<void> {
+  const path = bookingConfirmationStoragePath(url);
+  if (!path) return;
+  try {
+    const db = createAdminClient();
+    const { error } = await db.storage.from("booking-confirmations").remove([path]);
+    if (error) {
+      console.error("[booking-confirmation] delete failed:", error.message);
+    }
+  } catch (err) {
+    console.error("[booking-confirmation] delete failed:", err);
+  }
 }
